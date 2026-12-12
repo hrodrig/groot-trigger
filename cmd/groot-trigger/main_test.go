@@ -82,6 +82,23 @@ func TestNewHTTPServerWithStarter(t *testing.T) {
 	}
 }
 
+func TestNewHTTPServerTimeouts(t *testing.T) {
+	cfg := config.Config{
+		ListenAddr: "127.0.0.1:0",
+		APIKey:     "secret",
+		GrootImage: "img",
+	}
+	srv, err := newHTTPServer(cfg, func(config.Config) (*jobs.K8sStarter, error) {
+		return nil, errors.New("no cluster")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if srv.ReadTimeout == 0 || srv.WriteTimeout == 0 || srv.IdleTimeout == 0 {
+		t.Fatalf("timeouts unset: read=%v write=%v idle=%v", srv.ReadTimeout, srv.WriteTimeout, srv.IdleTimeout)
+	}
+}
+
 func TestListenAndServeShutdown(t *testing.T) {
 	srv := &http.Server{Addr: "127.0.0.1:0", Handler: http.NewServeMux()}
 	go func() {

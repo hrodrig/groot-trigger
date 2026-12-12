@@ -27,6 +27,29 @@ func TestClientIPUsesXFFWhenTrusted(t *testing.T) {
 	}
 }
 
+// Client spoofs leftmost XFF; Ingress appends the real client. Peel right→left
+// through trusted hops so the spoofed prefix cannot bypass per-IP limits (C1).
+func TestClientIPPeelsTrustedXFFFromRight(t *testing.T) {
+	tp := ParseTrustedProxies("198.51.100.0/24,10.0.0.0/8")
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "10.0.0.5:1234"
+	// spoofed, real-client, ingress-hop
+	r.Header.Set("X-Forwarded-For", "1.2.3.4, 203.0.113.50, 198.51.100.7")
+	if got := ClientIP(r, tp); got != "203.0.113.50" {
+		t.Fatalf("got %q want real client", got)
+	}
+}
+
+func TestClientIPRightmostWhenProxyOnlyAppendsRemoteAddr(t *testing.T) {
+	tp := ParseTrustedProxies("10.0.0.0/8")
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "10.0.0.5:1234"
+	r.Header.Set("X-Forwarded-For", "1.2.3.4, 203.0.113.50")
+	if got := ClientIP(r, tp); got != "203.0.113.50" {
+		t.Fatalf("got %q want rightmost untrusted", got)
+	}
+}
+
 func TestClientIPUsesXRealIP(t *testing.T) {
 	tp := ParseTrustedProxies("10.0.0.5")
 	r := httptest.NewRequest(http.MethodGet, "/", nil)

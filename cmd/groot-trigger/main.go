@@ -100,6 +100,9 @@ func newHTTPServer(cfg config.Config, newKS newInClusterFn) (*http.Server, error
 		Addr:              cfg.ListenAddr,
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}, nil
 }
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/hrodrig/groot-trigger/internal/config"
 	batchv1 "k8s.io/api/batch/v1"
@@ -49,6 +50,10 @@ type K8sStarter struct {
 	Client kubernetes.Interface
 	Cfg    config.Config
 	NS     string
+
+	// createMu serializes ActiveJob+Create (single-flight). Safe for the
+	// documented 1-replica Deployment; multi-replica needs a Lease (C3).
+	createMu sync.Mutex
 }
 
 // NewInCluster builds a K8sStarter from in-cluster config.
@@ -139,6 +144,9 @@ func jobActive(j *batchv1.Job) bool {
 
 // Create builds and submits a collect Job.
 func (s *K8sStarter) Create(ctx context.Context, runID, message string) (Result, error) {
+	s.createMu.Lock()
+	defer s.createMu.Unlock()
+
 	if name, busy, err := s.ActiveJob(ctx); err != nil {
 		return Result{}, err
 	} else if busy {

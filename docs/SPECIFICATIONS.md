@@ -112,7 +112,7 @@ In-process limiter (no Redis). Complements **409** single-flight (concurrency) w
 
 Default (**safe for ClusterIP / port-forward**): client IP = `RemoteAddr` only. **Ignore** `X-Forwarded-For` / `X-Real-IP`.
 
-When behind Ingress / reverse proxy, set trusted proxy CIDRs. Only then peel forwarded headers from a peer in that set.
+When behind Ingress / reverse proxy, set trusted proxy CIDRs. Only then peel forwarded headers from a peer in that set: walk `X-Forwarded-For` **right → left**, skip hops inside the trusted CIDRs, and use the first remaining address as the client IP (clients control the left; proxies append).
 
 | Env | Purpose |
 |-----|---------|

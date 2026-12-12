@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -76,10 +77,16 @@ func TestLoadFromEnvBadRate(t *testing.T) {
 }
 
 func TestMaskSecret(t *testing.T) {
-	if MaskSecret("short") != "[masked]" {
-		t.Fatal("short")
+	if MaskSecret("") != "[unset]" {
+		t.Fatal("empty")
 	}
-	if got := MaskSecret("abcdefghij"); got != "abcd....ghij" {
+	if got := MaskSecret("12345678"); got != "[set len=8]" {
+		t.Fatalf("8-char must not echo secret, got %q", got)
+	}
+	if got := MaskSecret("abcdefghij"); got != "[set len=10]" {
 		t.Fatal(got)
+	}
+	if strings.Contains(MaskSecret("super-secret-key"), "super") {
+		t.Fatal("must not contain secret material")
 	}
 }
