@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] — 2026-12-12
+
 ### Security
 
 - **C1:** Peel `X-Forwarded-For` right→left through trusted CIDRs (was leftmost / client-spoofable). Closes #34.
