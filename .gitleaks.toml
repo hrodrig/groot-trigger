@@ -1,0 +1,4 @@
+title = "groot-trigger"
+
+[extend]
+useDefault = true
