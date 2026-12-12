@@ -86,17 +86,16 @@ func TestCreateConcurrentSingleFlight(t *testing.T) {
 	wg.Wait()
 	var ok, busy int
 	for _, err := range errs {
-		switch {
-		case err == nil:
+		if err == nil {
 			ok++
-		default:
-			var b *ErrBusy
-			if errors.As(err, &b) {
-				busy++
-			} else {
-				t.Fatalf("unexpected err: %v", err)
-			}
+			continue
 		}
+		var b *ErrBusy
+		if errors.As(err, &b) {
+			busy++
+			continue
+		}
+		t.Fatalf("unexpected err: %v", err)
 	}
 	list, err := cs.BatchV1().Jobs("groot").List(ctx, metav1.ListOptions{})
 	if err != nil {

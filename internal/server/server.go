@@ -96,11 +96,7 @@ func (s *Server) handleCollectPOST(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
 	key, err := auth.ExtractKey(r)
 	if err != nil {
-		if isBodyTooLarge(err) {
-			s.respond(w, r, wantJSON, http.StatusBadRequest, map[string]any{"error": "body_too_large"}, "Request body too large")
-			return
-		}
-		s.respond(w, r, wantJSON, http.StatusBadRequest, map[string]any{"error": "bad_request"}, "Bad request")
+		s.respondParseErr(w, r, wantJSON, err)
 		return
 	}
 	if !auth.Valid(key, s.Cfg.APIKey) {
@@ -108,34 +104,11 @@ func (s *Server) handleCollectPOST(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var message string
-	ct := r.Header.Get("Content-Type")
-	if strings.Contains(ct, "application/json") {
-		var body struct {
-			Message string `json:"message"`
-		}
-		dec := json.NewDecoder(r.Body)
-		if err := dec.Decode(&body); err != nil && !errors.Is(err, io.EOF) {
-			if isBodyTooLarge(err) {
-				s.respond(w, r, wantJSON, http.StatusBadRequest, map[string]any{"error": "body_too_large"}, "Request body too large")
-				return
-			}
-			s.respond(w, r, wantJSON, http.StatusBadRequest, map[string]any{"error": "bad_request"}, "Bad request")
-			return
-		}
-		message = body.Message
-	} else {
-		if err := r.ParseForm(); err != nil {
-			if isBodyTooLarge(err) {
-				s.respond(w, r, wantJSON, http.StatusBadRequest, map[string]any{"error": "body_too_large"}, "Request body too large")
-				return
-			}
-			s.respond(w, r, wantJSON, http.StatusBadRequest, map[string]any{"error": "bad_request"}, "Bad request")
-			return
-		}
-		message = r.PostForm.Get("message")
+	message, err := parseCollectMessage(r)
+	if err != nil {
+		s.respondParseErr(w, r, wantJSON, err)
+		return
 	}
-	message = strings.TrimSpace(message)
 	if utf8.RuneCountInString(message) > maxMessageRunes {
 		s.respond(w, r, wantJSON, http.StatusBadRequest, map[string]any{"error": "message_too_long"}, "Message too long")
 		return
@@ -161,6 +134,30 @@ func (s *Server) handleCollectPOST(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.respond(w, r, wantJSON, http.StatusAccepted, map[string]any{"run_id": res.RunID, "job": res.JobName}, "Collect started")
+}
+
+func parseCollectMessage(r *http.Request) (string, error) {
+	if strings.Contains(r.Header.Get("Content-Type"), "application/json") {
+		var body struct {
+			Message string `json:"message"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+			return "", err
+		}
+		return strings.TrimSpace(body.Message), nil
+	}
+	if err := r.ParseForm(); err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(r.PostForm.Get("message")), nil
+}
+
+func (s *Server) respondParseErr(w http.ResponseWriter, r *http.Request, wantJSON bool, err error) {
+	if isBodyTooLarge(err) {
+		s.respond(w, r, wantJSON, http.StatusBadRequest, map[string]any{"error": "body_too_large"}, "Request body too large")
+		return
+	}
+	s.respond(w, r, wantJSON, http.StatusBadRequest, map[string]any{"error": "bad_request"}, "Bad request")
 }
 
 func (s *Server) respond(w http.ResponseWriter, r *http.Request, asJSON bool, code int, payload map[string]any, htmlTitle string) {
@@ -195,8 +192,8 @@ func wantsJSON(r *http.Request) bool {
 }
 
 func isBodyTooLarge(err error) bool {
-	var max *http.MaxBytesError
-	return errors.As(err, &max)
+	var tooLarge *http.MaxBytesError
+	return errors.As(err, &tooLarge)
 }
 
 func newRunID() (string, error) {
