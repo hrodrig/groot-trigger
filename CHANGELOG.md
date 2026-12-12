@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] — 2026-12-12
+
+### Security
+
+- **C1:** Peel `X-Forwarded-For` right→left through trusted CIDRs (was leftmost / client-spoofable). Closes #34.
+- **C2:** Cap per-IP rate-limit map (`4096` entries, arbitrary eviction) so spoofed IPs cannot grow memory without bound. Closes #35.
+- **C4:** Never accept `api_key` from the query string (`PostForm` / headers only; query → **400**). Closes #36.
+- **C3:** Mutex around Job list+create single-flight (1-replica Deployment). Closes #37.
+- **C5:** `ReadTimeout` / `WriteTimeout` / `IdleTimeout` on the HTTP server; `MaxBytesReader` (1 MiB) on POST bodies. Closes #38.
+- **C6:** `MaskSecret` prints `[set len=N]` only (no secret bytes in the startup banner). Closes #39.
+- **Go 1.27.4 → 1.27.5** in `go.mod` and the **Dockerfile** builder (`golang:1.27.5-alpine`, digest-pinned). Picks up the **2026-12-08** stdlib security fixes (**CVE-2026-97053**, **CVE-2026-97044**, **CVE-2026-97050**, **CVE-2026-97049**, **CVE-2026-97048**, **CVE-2026-97047**). README Go badge synced to **1.27.5**. Already published binaries do not pick this up until they are rebuilt.
+- **`golang.org/x/net` floor `v0.65.0`:** `go.mod` replace + `make check-x-net-pin` (CI lint job).
+- **Scanner gates:** `make security` and the Security workflow run pinned **gosec**, **staticcheck**, and **gitleaks** in addition to govulncheck, gocyclo, and Grype (image digest-pinned).
+- **CI hardening:** Actions pinned by commit SHA; Dependabot for gomod / github-actions / docker; patch coverage gate (`tools/coverpatch`, ≥80% on changed coverable Go lines).
+
 ## [0.2.2] — 2026-11-20
 
 ### Security

@@ -20,9 +20,13 @@
 !.golangci.yml
 !go.mod
 !go.sum
+!.gitleaks.toml
 
 !.github/
 !.github/**
+
+!tools/
+!tools/**
 !.cursor/
 !.cursor/**
 

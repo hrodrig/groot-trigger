@@ -1,6 +1,7 @@
 package ratelimit
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -45,5 +46,20 @@ func TestNilLimiterAllows(t *testing.T) {
 	l = New(config.LimitSpec{}, config.LimitSpec{}, proxy.ParseTrustedProxies(""))
 	if !l.Allow(httptest.NewRequest(http.MethodGet, "/", nil)) {
 		t.Fatal("disabled")
+	}
+}
+
+func TestPerIPMapCapped(t *testing.T) {
+	l := New(config.LimitSpec{Requests: 100, Window: time.Minute}, config.LimitSpec{}, proxy.ParseTrustedProxies(""))
+	l.perIP.maxKeys = 8
+	for i := 0; i < 40; i++ {
+		r := httptest.NewRequest(http.MethodPost, "/", nil)
+		r.RemoteAddr = net.IPv4(192, 0, 2, byte(i)).String() + ":1"
+		if !l.Allow(r) {
+			t.Fatalf("allow %d", i)
+		}
+	}
+	if n := l.perIP.len(); n > 8 {
+		t.Fatalf("limiters=%d want ≤8", n)
 	}
 }
