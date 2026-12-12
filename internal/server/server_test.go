@@ -90,6 +90,36 @@ func TestCollectUnauthorized(t *testing.T) {
 	}
 }
 
+func TestCollectRejectsAPIKeyQuery(t *testing.T) {
+	s := testServer(&fakeJobs{}, config.LimitSpec{})
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/v1/collect?api_key=secret", nil)
+	req.Header.Set("Accept", "application/json")
+	s.Handler().ServeHTTP(rr, req)
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("code %d body %s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "api_key_query_forbidden") {
+		t.Fatal(rr.Body.String())
+	}
+}
+
+func TestCollectBodyTooLarge(t *testing.T) {
+	s := testServer(&fakeJobs{}, config.LimitSpec{})
+	rr := httptest.NewRecorder()
+	body := strings.NewReader(strings.Repeat("a", maxBodyBytes+1))
+	req := httptest.NewRequest(http.MethodPost, "/v1/collect", body)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	s.Handler().ServeHTTP(rr, req)
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("code %d body %s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "body_too_large") {
+		t.Fatal(rr.Body.String())
+	}
+}
+
 func TestCollectAccepted(t *testing.T) {
 	fj := &fakeJobs{}
 	s := testServer(fj, config.LimitSpec{})

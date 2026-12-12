@@ -106,11 +106,10 @@ func envOr(key, def string) string {
 	return def
 }
 
-// MaskSecret returns a partially redacted secret for startup banners.
+// MaskSecret returns a non-reversible banner label (never echoes secret bytes).
 func MaskSecret(s string) string {
-	r := []rune(s)
-	if len(r) < 8 {
-		return "[masked]"
+	if s == "" {
+		return "[unset]"
 	}
-	return string(r[:4]) + "...." + string(r[len(r)-4:])
+	return "[set len=" + strconv.Itoa(len(s)) + "]"
 }

@@ -3,8 +3,10 @@ package jobs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/hrodrig/groot-trigger/internal/config"
@@ -54,6 +56,53 @@ func TestCreateAndBusy(t *testing.T) {
 	}
 	if _, ok := err.(*ErrBusy); !ok {
 		t.Fatalf("want ErrBusy, got %T %v", err, err)
+	}
+}
+
+func TestCreateConcurrentSingleFlight(t *testing.T) {
+	cs := fake.NewSimpleClientset()
+	s := &K8sStarter{
+		Client: cs,
+		Cfg: config.Config{
+			GrootImage:     "ghcr.io/hrodrig/groot:v1.1.1",
+			GrootConfigMap: "groot-config",
+			GrootConfigKey: "groot.yml",
+			GrootJobSA:     "groot",
+			JobTTLSeconds:  3600,
+		},
+		NS: "groot",
+	}
+	ctx := context.Background()
+	const n = 32
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	wg.Add(n)
+	for i := 0; i < n; i++ {
+		go func(i int) {
+			defer wg.Done()
+			_, errs[i] = s.Create(ctx, fmt.Sprintf("%08d-deadbeef", i), "")
+		}(i)
+	}
+	wg.Wait()
+	var ok, busy int
+	for _, err := range errs {
+		if err == nil {
+			ok++
+			continue
+		}
+		var b *ErrBusy
+		if errors.As(err, &b) {
+			busy++
+			continue
+		}
+		t.Fatalf("unexpected err: %v", err)
+	}
+	list, err := cs.BatchV1().Jobs("groot").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok != 1 || busy != n-1 || len(list.Items) != 1 {
+		t.Fatalf("ok=%d busy=%d jobs=%d (want single-flight)", ok, busy, len(list.Items))
 	}
 }
 

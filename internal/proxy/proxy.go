@@ -62,14 +62,20 @@ func ClientIP(r *http.Request, trusted *TrustedProxies) string {
 		return peer
 	}
 	if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
-		for _, hop := range strings.Split(xff, ",") {
-			ip := strings.TrimSpace(hop)
-			if ip == "" {
+		// Proxies append; clients control the left. Peel from the right,
+		// skipping hops that fall inside trusted CIDRs, and return the first
+		// remaining (client) address.
+		hops := strings.Split(xff, ",")
+		for i := len(hops) - 1; i >= 0; i-- {
+			ip := strings.TrimSpace(hops[i])
+			parsed := net.ParseIP(ip)
+			if parsed == nil {
 				continue
 			}
-			if net.ParseIP(ip) != nil {
-				return ip
+			if trusted.ContainsIP(parsed) {
+				continue
 			}
+			return ip
 		}
 		return peer
 	}
